@@ -534,7 +534,9 @@ function img(k){k=String(k||"");return /^data:image\/(?:png|jpeg|webp);base64,[A
 function group(t){return(t||"").indexOf("Festive")===0?"Festive":(t||"")}
 function minOf(e,k){var p=(e.booths||[]).map(function(b){return+b[k]}).filter(function(n){return n>0});return p.length?Math.min.apply(null,p):null}
 function cell(n){return n>0?"$"+n:"-"}
-function upcoming(){var t=iso(new Date());return events.filter(function(e){return e.end_date>=t})}
+function todaySG(){return new Date(Date.now()+8*3600e3).toISOString().slice(0,10)}
+function hasEnded(e){return !!e&&e.end_date<todaySG()}
+function upcoming(){return events.filter(function(e){return !hasEnded(e)})}
 function byId(id){return events.find(function(x){return String(x.id)===String(id)})}
 
 for(var i=0;i<60;i++){var a=document.createElement("i");a.style.setProperty("--n",i);$("#awning").appendChild(a)}
@@ -600,7 +602,7 @@ function alternativeHtml(e,qty,inDialog){
   return '<div class="sum"><h3 style="margin-top:0">Other events with space</h3>'+(list.length?'<ul>'+list.map(function(x){return '<li><b>'+esc(x.title)+'</b><br>'+esc(span(x))+' · '+(x.apply?'Application required':remaining(x)===Infinity?'Bookings open':remaining(x)+' booths left')+'<br>'+(inDialog?'<button class="btn sm plain" type="button" onclick="book('+x.id+')">Choose this event</button>':'<a class="btn sm plain" href="#/event/'+x.id+'">View this event</a>')+'</li>'}).join('')+'</ul>':'<p>No other events currently have enough space for this request. You can join the waitlist or contact us for upcoming dates.</p>')+'</div>';
 }
 function waitlistMessage(e){return e&&e.waitlist_email_alerts?"We can email you when space may be available. Contact the organiser about your saved request; a booth is only reserved after approval.":"Your request will be saved for the organiser to review if space becomes available. Joining does not reserve a booth."}
-function ctaLabel(e){return isFull(e)?"Join the waitlist":e.apply?"Apply for a booth":"Reserve a booth"}
+function ctaLabel(e){return hasEnded(e)?"Ended":isFull(e)?"Join the waitlist":e.apply?"Apply for a booth":"Reserve a booth"}
 function rowHtml(e,i){
   var s=parts(e.start_date),f=parts(e.end_date),left=e.slots?Math.max(0,e.slots-e.booked):null,wk=minOf(e,'weekend'),fw=minOf(e,'week');
   return'<div class="row" style="--i:'+i+'"><div class="stub"><span>'+MON[s.m]+'</span><b>'+s.d+'</b>'+(e.end_date!==e.start_date?'<small>to '+f.d+' '+MON[f.m]+'</small>':'')+'</div>'+
@@ -640,8 +642,10 @@ function renderEvent(id){
   var vs=e.vendors||[];
   if(vs.length)h+='<h3>Who\'s selling</h3><ul class="vend">'+vs.map(function(v){var u=safeUrl(v.social);return'<li><b>'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(v.business)+'</a>':esc(v.business))+'</b><span>'+esc(v.category||"")+'</span></li>'}).join("")+'</ul>';
   if(inc.length)h+='<h3>What\'s included</h3><ul class="inc">'+inc.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ul>';
-  h+='</div><aside class="side"><h3>Reserve a booth</h3><p>'+(wk?'Weekend from $'+wk:'')+(wk&&fw?'<br>':'')+(fw?'Full week from $'+fw:'')+(!wk&&!fw?'Message us for pricing.':'')+(isFull(e)?'<br><b class="left">Full for these event dates.</b>':e.apply?'<br><b class="left">By application. We review every request.</b>':left!==null?'<br><b class="left">'+(left?left+' booths left':'Full. Waitlist open.')+'</b>':'')+'</p><button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button></aside></div>';
-  if(isFull(e)) h+='<p>'+esc(waitlistMessage(e))+'</p>'+alternativeHtml(e,1,false);
+  if(hasEnded(e)){h+='</div><aside class="side"><h3>Ended</h3><p>Bookings are closed for this event.</p><a class="btn plain" href="#/events">See upcoming events</a></aside></div>';}else{
+  h+='</div><aside class="side"><h3>'+ (hasEnded(e)?'Event ended':'Reserve a booth') +'</h3><p>'+(wk?'Weekend from $'+wk:'')+(wk&&fw?'<br>':'')+(fw?'Full week from $'+fw:'')+(!wk&&!fw?'Message us for pricing.':'')+(isFull(e)?'<br><b class="left">Full for these event dates.</b>':e.apply?'<br><b class="left">By application. We review every request.</b>':left!==null?'<br><b class="left">'+(left?left+' booths left':'Full. Waitlist open.')+'</b>':'')+'</p>'+(hasEnded(e)?'<p>Bookings are closed for this event.</p>':'<button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>')+'</aside></div>';
+  }
+  if(!hasEnded(e)&&isFull(e)) h+='<p>'+esc(waitlistMessage(e))+'</p>'+alternativeHtml(e,1,false);
   box.innerHTML=h;
 }
 
@@ -654,14 +658,14 @@ function renderCal(){
   for(var d=1;d<=n;d++){
     var k=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     var on=events.filter(function(e){return e.start_date<=k&&e.end_date>=k});
-    h+=on.length?'<button class="on'+(sel===k?' pick':'')+'" onclick="pickDay(\''+k+'\')">'+d+'<small>'+esc(on[0].title)+(on.every(isFull)?' · Full':'')+'</small></button>':'<div>'+d+'</div>';
+    h+=on.length?'<button class="on'+(sel===k?' pick':'')+'" onclick="pickDay(\''+k+'\')">'+d+'<small>'+esc(on[0].title)+(on.every(hasEnded)?' · Ended':on.every(isFull)?' · Full':'')+'</small></button>':'<div>'+d+'</div>';
   }
   $("#cg").innerHTML=h;
   var ms=iso(new Date(y,m,1)),me=iso(new Date(y,m,n)),inMonth=events.filter(function(e){return e.start_date<=me&&e.end_date>=ms});
   $("#monthT").textContent="In "+new Date(y,m,1).toLocaleDateString("en-SG",{month:"long"});
-  $("#monthList").innerHTML=inMonth.length?inMonth.map(function(e){return'<a class="mrow" href="#/event/'+e.id+'"><b>'+esc(e.title)+'</b><span>'+esc(span(e))+'</span><span>'+esc(e.venue)+(isFull(e)?' · Full':'')+'</span></a>'}).join(""):'<p class="empty" style="padding:0">Nothing scheduled this month.</p>';
+  $("#monthList").innerHTML=inMonth.length?inMonth.map(function(e){return'<a class="mrow" href="#/event/'+e.id+'"><b>'+esc(e.title)+'</b><span>'+esc(span(e))+'</span><span>'+esc(e.venue)+(hasEnded(e)?' · Ended':isFull(e)?' · Full':'')+'</span></a>'}).join(""):'<p class="empty" style="padding:0">Nothing scheduled this month.</p>';
   var list=sel?events.filter(function(e){return e.start_date<=sel&&e.end_date>=sel}):[];
-  $("#dayinfo").innerHTML=list.map(function(e){return'<div class="dayc"><b>'+esc(e.title)+'</b><p>'+esc(span(e))+' at '+esc(e.venue)+'</p><a class="btn sm plain" href="#/event/'+e.id+'">View details</a> <button class="btn sm" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>'+(isFull(e)?alternativeHtml(e,1,false):'')+'</div>'}).join("");
+  $("#dayinfo").innerHTML=list.map(function(e){return'<div class="dayc"><b>'+esc(e.title)+'</b><p>'+esc(span(e))+' at '+esc(e.venue)+'</p><a class="btn sm plain" href="#/event/'+e.id+'">View details</a> '+(hasEnded(e)?'<p><b>Ended</b> — Bookings are closed.</p>':'<button class="btn sm" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>'+(isFull(e)?alternativeHtml(e,1,false):''))+'</div>'}).join("");
 }
 function mv(n){cur=new Date(cur.getFullYear(),cur.getMonth()+n,1);renderCal()}
 function pickDay(k){sel=k;renderCal()}
@@ -710,6 +714,7 @@ function setMode(){
 function remembered(){try{return JSON.parse(localStorage.getItem("byesg_vendor")||"null")}catch(e){return null}}
 function forgetMe(){try{localStorage.removeItem("byesg_vendor")}catch(e){}var f=$("#form");["name","business","phone","email","social"].forEach(function(k){f.elements[k].value=""});f.elements.category.value=""}
 function book(id){
+  if(id&&hasEnded(byId(id))){location.hash="/event/"+id;return}
   fillEvSel();
   $("#form").hidden=false;$("#thanks").hidden=true;$("#err").textContent="";
   var m0=remembered(),f0=$("#form");
