@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700;12..96,800&family=Caveat:wght@600&family=Public+Sans:wght@400;600&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=DM+Sans:wght@400;600&family=Young+Serif&family=Figtree:wght@400;600&family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
+[hidden]{display:none!important}
 :root{--head:"Bricolage Grotesque",system-ui,sans-serif;--body:"Public Sans",system-ui,sans-serif;--hand:Caveat,cursive;--hw:800;--paper:#fbfaf7;--ink:#181818;--red:#7a3ff0;--pink:#ff66c1;--sun:#ffbc5b;--teal:#0098b3;--kraft:#ffbc5b;--line:#e2e0d9;--mute:#58585f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--body)}
@@ -482,7 +483,8 @@ html[data-look=modern]{--head:"Space Grotesk",system-ui,sans-serif;--body:Inter,
     <h2 id="fH">Reserve your booth</h2>
     <p id="fEventName" class="evname" hidden></p>
     <label id="fEventL">Event<select id="fEvent" name="event_id" required onchange="fillBooths()"></select></label>
-    <label id="fBoothL">Booth type<select id="fBooth" name="booth_type" onchange="fillDur()"></select></label>
+    <label id="fTypeL">Booth type<select id="fType" onchange="fillTableOptions()"></select></label>
+    <label id="fBoothL">Table option<select id="fBooth" name="booth_type" onchange="fillDur()"></select></label>
     <label>Booking length<select id="fDur" name="duration" onchange="calc()"></select></label>
     <div class="two">
       <label>Your name<input name="name" required autocomplete="name"></label>
@@ -494,13 +496,15 @@ html[data-look=modern]{--head:"Space Grotesk",system-ui,sans-serif;--body:Inter,
     </div>
     <label>Brand category<select name="category" required id="fCat"></select></label>
     <label id="fSocL"><span id="fSocT">Instagram or Facebook link <small>(optional)</small></span><input name="social" type="text" inputmode="url" autocomplete="off" placeholder="instagram.com/yourshop"></label>
-    <label>Number of booths<input name="qty" type="number" min="1" max="20" value="1" oninput="calc()"></label>
+    <label>Number of booths you want<input name="qty" type="number" step="1" min="1" max="20" value="1" oninput="calc()"></label>
+    <p class="hint">For two full tables, choose Full table and enter 2.</p>
     <p class="total" id="total"></p>
     <label><span id="fNoteT">Tell us about your products</span><textarea name="note" rows="2"></textarea></label>
     <label class="chk" id="fTerms" hidden><input type="checkbox" name="terms"><span>I agree to the <a href="#/terms" target="_blank" rel="noopener">booking terms</a>.</span></label>
     <label class="chk"><input type="checkbox" id="fRem" checked><span>Remember my details on this device for next time. <button type="button" class="forget" onclick="forgetMe()">Clear saved details</button></span></label>
     <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
     <p id="err" role="alert"></p>
+    <div id="alternatives" hidden></div>
     <p id="fHint" style="margin:12px 0 0;color:var(--mute);font-size:.9rem">After you send this, we'll confirm your booking and payment with you on WhatsApp.</p>
     <p style="display:flex;gap:10px;margin:14px 0 0"><button class="btn" type="submit" id="send">Send booking request</button><button class="btn plain" type="button" onclick="dlg.close()">Cancel</button></p>
   </form>
@@ -512,6 +516,7 @@ html[data-look=modern]{--head:"Space Grotesk",system-ui,sans-serif;--body:Inter,
   </div>
 </dialog>
 
+<script src="/booth-options.js"></script>
 <script>
 // ---- change these ----
 var C={wa:"6590267588",email:"hello@backyardeventssg.com",ig:"https://instagram.com/",fb:""};
@@ -519,13 +524,13 @@ var C={wa:"6590267588",email:"hello@backyardeventssg.com",ig:"https://instagram.
 var $=function(s){return document.querySelector(s)};
 var dlg=$("#dlg"),events=[],cur=new Date(),sel=null,filt="All",loaded=false,inT;
 var MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-function esc(s){var d=document.createElement("div");d.textContent=s==null?"":s;return d.innerHTML}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}
 function wa(t){return"https://wa.me/"+C.wa+"?text="+encodeURIComponent(t||"")}
 function iso(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 function parts(s){var p=s.split("-");return{y:+p[0],m:+p[1]-1,d:+p[2]}}
 function nice(s){var p=parts(s);return p.d+" "+MON[p.m]+" "+p.y}
 function span(e){return e.end_date&&e.end_date!==e.start_date?nice(e.start_date)+" to "+nice(e.end_date):nice(e.start_date)}
-function img(k){return k.indexOf("data:")===0?k:"/api/img/"+k}
+function img(k){k=String(k||"");return /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(k)?k:"/api/img/"+encodeURIComponent(k)}
 function group(t){return(t||"").indexOf("Festive")===0?"Festive":(t||"")}
 function minOf(e,k){var p=(e.booths||[]).map(function(b){return+b[k]}).filter(function(n){return n>0});return p.length?Math.min.apply(null,p):null}
 function cell(n){return n>0?"$"+n:"-"}
@@ -534,7 +539,9 @@ function byId(id){return events.find(function(x){return String(x.id)===String(id
 
 for(var i=0;i<60;i++){var a=document.createElement("i");a.style.setProperty("--n",i);$("#awning").appendChild(a)}
 var CATS=["Food & beverage","Jewellery & accessories","Fashion & apparel","Art & prints","Home & living","Beauty & wellness","Plants & florals","Kids & toys","Stationery & crafts","Zero-waste & sustainable","Other"];
+function safeWebUrl(v){try{var u=new URL(v);return /^(https?:)$/.test(u.protocol)?u.href:""}catch(e){return ""}}
 function links(){
+  C.ig=safeWebUrl(C.ig);C.fb=safeWebUrl(C.fb);
   $("#waBtn").href=wa("Hi Backyard Events SG, I need some help.");$("#homeWa").href=wa("Hi! I'd like help choosing a market.");
   $("#cWa").href=wa("Hi!");$("#cMail").href="mailto:"+C.email;$("#cMailT").textContent=C.email;
   $("#cIg").href=C.ig;$("#cIg").hidden=!C.ig;$("#fWa").href=wa("Hi!");$("#fMail").href="mailto:"+C.email;$("#fMail").textContent=C.email;$("#fIg").href=C.ig;$("#fIg").hidden=!C.ig;if(C.fb){$("#cFb").href=C.fb;$("#cFb").hidden=false}else $("#cFb").hidden=true}
@@ -585,13 +592,20 @@ joinInit();
 links();fillCats();
 
 /* ---------- event rows ---------- */
-function isFull(e){return !e.apply&&e.slots>0&&e.slots-e.booked<=0}
-function ctaLabel(e){return e.apply?"Apply for a booth":isFull(e)?"Join the waitlist":"Reserve a booth"}
+function remaining(e){return e.slots>0?Math.max(0,e.slots-(e.booked||0)):Infinity}
+function isFull(e){return remaining(e)<=0}
+function alternativesFor(e,qty){return upcoming().filter(function(x){return x.id!==e.id&&remaining(x)>=qty&&(x.booths||[]).some(function(b){return +b.weekend>0||+b.week>0})}).slice(0,3)}
+function alternativeHtml(e,qty,inDialog){
+  var list=alternativesFor(e,qty);
+  return '<div class="sum"><h3 style="margin-top:0">Other events with space</h3>'+(list.length?'<ul>'+list.map(function(x){return '<li><b>'+esc(x.title)+'</b><br>'+esc(span(x))+' · '+(x.apply?'Application required':remaining(x)===Infinity?'Bookings open':remaining(x)+' booths left')+'<br>'+(inDialog?'<button class="btn sm plain" type="button" onclick="book('+x.id+')">Choose this event</button>':'<a class="btn sm plain" href="#/event/'+x.id+'">View this event</a>')+'</li>'}).join('')+'</ul>':'<p>No other events currently have enough space for this request. You can join the waitlist or contact us for upcoming dates.</p>')+'</div>';
+}
+function waitlistMessage(e){return e&&e.waitlist_email_alerts?"We can email you when space may be available. Contact the organiser about your saved request; a booth is only reserved after approval.":"Your request will be saved for the organiser to review if space becomes available. Joining does not reserve a booth."}
+function ctaLabel(e){return isFull(e)?"Join the waitlist":e.apply?"Apply for a booth":"Reserve a booth"}
 function rowHtml(e,i){
   var s=parts(e.start_date),f=parts(e.end_date),left=e.slots?Math.max(0,e.slots-e.booked):null,wk=minOf(e,'weekend'),fw=minOf(e,'week');
   return'<div class="row" style="--i:'+i+'"><div class="stub"><span>'+MON[s.m]+'</span><b>'+s.d+'</b>'+(e.end_date!==e.start_date?'<small>to '+f.d+' '+MON[f.m]+'</small>':'')+'</div>'+
-  '<div><span class="kind">'+esc(e.kind)+'</span>'+(e.theme?'<span class="kind th">'+esc(e.theme)+'</span>':'')+'<h3>'+esc(e.title)+'</h3><p>'+esc(e.venue)+(wk?'. Weekend from $'+wk:'')+(fw?'. Full week from $'+fw:'')+(e.apply?'. <span class="left">By application</span>':left!==null?'. <span class="left">'+(left?left+' booths left':'Full, waitlist open')+'</span>':'')+'</p>'+(e.description?'<p>'+esc(e.description)+'</p>':'')+'</div>'+
-  '<div class="acts"><a class="btn plain" href="#/event/'+e.id+'">View details</a><button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button></div></div>';
+  '<div><span class="kind">'+esc(e.kind)+'</span>'+(e.theme?'<span class="kind th">'+esc(e.theme)+'</span>':'')+'<h3>'+esc(e.title)+'</h3><p>'+esc(e.venue)+(wk?'. Weekend from $'+wk:'')+(fw?'. Full week from $'+fw:'')+(isFull(e)?'. <span class="left">Full, waitlist open</span>':e.apply?'. <span class="left">By application</span>':left!==null?'. <span class="left">'+(left?left+' booths left':'Full, waitlist open')+'</span>':'')+'</p>'+(e.description?'<p>'+esc(e.description)+'</p>':'')+'</div>'+
+  '<div class="acts"><a class="btn plain" href="#/event/'+e.id+'">View details</a><button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>'+(isFull(e)?'<a class="btn plain" href="#/event/'+e.id+'">See other dates</a>':'')+'</div></div>';
 }
 function noEvents(msg){return'<p class="empty">'+msg+' <a href="'+wa("Hi! When is your next event?")+'" target="_blank" rel="noopener">Message us on WhatsApp</a> to hear about upcoming dates.</p>'}
 function renderHome(){
@@ -626,7 +640,8 @@ function renderEvent(id){
   var vs=e.vendors||[];
   if(vs.length)h+='<h3>Who\'s selling</h3><ul class="vend">'+vs.map(function(v){var u=safeUrl(v.social);return'<li><b>'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(v.business)+'</a>':esc(v.business))+'</b><span>'+esc(v.category||"")+'</span></li>'}).join("")+'</ul>';
   if(inc.length)h+='<h3>What\'s included</h3><ul class="inc">'+inc.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ul>';
-  h+='</div><aside class="side"><h3>Reserve a booth</h3><p>'+(wk?'Weekend from $'+wk:'')+(wk&&fw?'<br>':'')+(fw?'Full week from $'+fw:'')+(!wk&&!fw?'Message us for pricing.':'')+(e.apply?'<br><b class="left">By application. We review every request.</b>':left!==null?'<br><b class="left">'+(left?left+' booths left':'Full. Join the waitlist and we\'ll message you if a space opens.')+'</b>':'')+'</p><button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button></aside></div>';
+  h+='</div><aside class="side"><h3>Reserve a booth</h3><p>'+(wk?'Weekend from $'+wk:'')+(wk&&fw?'<br>':'')+(fw?'Full week from $'+fw:'')+(!wk&&!fw?'Message us for pricing.':'')+(isFull(e)?'<br><b class="left">Full for these event dates.</b>':e.apply?'<br><b class="left">By application. We review every request.</b>':left!==null?'<br><b class="left">'+(left?left+' booths left':'Full. Waitlist open.')+'</b>':'')+'</p><button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button></aside></div>';
+  if(isFull(e)) h+='<p>'+esc(waitlistMessage(e))+'</p>'+alternativeHtml(e,1,false);
   box.innerHTML=h;
 }
 
@@ -639,14 +654,14 @@ function renderCal(){
   for(var d=1;d<=n;d++){
     var k=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     var on=events.filter(function(e){return e.start_date<=k&&e.end_date>=k});
-    h+=on.length?'<button class="on'+(sel===k?' pick':'')+'" onclick="pickDay(\''+k+'\')">'+d+'<small>'+esc(on[0].title)+'</small></button>':'<div>'+d+'</div>';
+    h+=on.length?'<button class="on'+(sel===k?' pick':'')+'" onclick="pickDay(\''+k+'\')">'+d+'<small>'+esc(on[0].title)+(on.every(isFull)?' · Full':'')+'</small></button>':'<div>'+d+'</div>';
   }
   $("#cg").innerHTML=h;
   var ms=iso(new Date(y,m,1)),me=iso(new Date(y,m,n)),inMonth=events.filter(function(e){return e.start_date<=me&&e.end_date>=ms});
   $("#monthT").textContent="In "+new Date(y,m,1).toLocaleDateString("en-SG",{month:"long"});
-  $("#monthList").innerHTML=inMonth.length?inMonth.map(function(e){return'<a class="mrow" href="#/event/'+e.id+'"><b>'+esc(e.title)+'</b><span>'+esc(span(e))+'</span><span>'+esc(e.venue)+'</span></a>'}).join(""):'<p class="empty" style="padding:0">Nothing scheduled this month.</p>';
+  $("#monthList").innerHTML=inMonth.length?inMonth.map(function(e){return'<a class="mrow" href="#/event/'+e.id+'"><b>'+esc(e.title)+'</b><span>'+esc(span(e))+'</span><span>'+esc(e.venue)+(isFull(e)?' · Full':'')+'</span></a>'}).join(""):'<p class="empty" style="padding:0">Nothing scheduled this month.</p>';
   var list=sel?events.filter(function(e){return e.start_date<=sel&&e.end_date>=sel}):[];
-  $("#dayinfo").innerHTML=list.map(function(e){return'<div class="dayc"><b>'+esc(e.title)+'</b><p>'+esc(span(e))+' at '+esc(e.venue)+'</p><a class="btn sm plain" href="#/event/'+e.id+'">View details</a> <button class="btn sm" onclick="book('+e.id+')">'+ctaLabel(e)+'</button></div>'}).join("");
+  $("#dayinfo").innerHTML=list.map(function(e){return'<div class="dayc"><b>'+esc(e.title)+'</b><p>'+esc(span(e))+' at '+esc(e.venue)+'</p><a class="btn sm plain" href="#/event/'+e.id+'">View details</a> <button class="btn sm" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>'+(isFull(e)?alternativeHtml(e,1,false):'')+'</div>'}).join("");
 }
 function mv(n){cur=new Date(cur.getFullYear(),cur.getMonth()+n,1);renderCal()}
 function pickDay(k){sel=k;renderCal()}
@@ -654,10 +669,17 @@ function pickDay(k){sel=k;renderCal()}
 /* ---------- booking dialog ---------- */
 function curBooth(){var e=byId($("#fEvent").value);return e&&(e.booths||[]).find(function(b){return b.name===$("#fBooth").value})}
 function fillBooths(){
-  var e=byId($("#fEvent").value),bs=(e&&e.booths)||[];
-  $("#fBooth").innerHTML=bs.map(function(b){return'<option value="'+esc(b.name)+'">'+esc(b.name)+(b.size?' ('+esc(b.size)+')':'')+'</option>'}).join("");
-  $("#fBoothL").style.display=bs.length?"":"none";
-  setMode();fillDur();
+  var e=byId($("#fEvent").value),groups=BoothOptions.group(e&&e.booths||[]),old=$("#fType").value;
+  $("#fType").innerHTML=groups.map(function(g){return '<option value="'+esc(g.name)+'">'+esc(g.name)+'</option>'}).join("");
+  if(groups.some(function(g){return g.name===old}))$("#fType").value=old;
+  $("#fTypeL").hidden=!groups.length;fillTableOptions();
+}
+function fillTableOptions(){
+  var e=byId($("#fEvent").value),g=BoothOptions.group(e&&e.booths||[]).find(function(x){return x.name===$("#fType").value}),old=$("#fBooth").value;
+  $("#fBooth").innerHTML=BoothOptions.labels.map(function(option){var b=g&&g.options[option],ready=BoothOptions.priced(b);return '<option value="'+esc(b?b.name:"")+'"'+(ready?'':' disabled')+'>'+esc(option)+(ready?'':' - not offered')+'</option>'}).join("");
+  var offered=g?BoothOptions.labels.map(function(x){return g.options[x]}).filter(BoothOptions.priced):[];
+  $("#fBooth").value=offered.some(function(b){return b.name===old})?old:offered.length?offered[0].name:"";
+  $("#fBoothL").hidden=!g;setMode();fillDur();
 }
 function fillDur(){
   var b=curBooth(),o=[];
@@ -668,19 +690,22 @@ function fillDur(){
 }
 function calc(){
   var b=curBooth(),d=$("#fDur").value,n=+document.querySelector("[name=qty]").value||1,p=b?(d==="Full week"?+b.week:+b.weekend)||0:0;
-  $("#total").innerHTML=p?'<span>'+n+' booth'+(n>1?'s':'')+' x $'+p+', '+d.toLowerCase()+'</span><b>Total: $'+(p*n)+'</b>':'<span>Price shown on the event page.</span>';
+  $("#total").innerHTML=p?'<span>'+n+' x '+esc(b.name)+' at $'+p+', '+d.toLowerCase()+'</span><b>Total: $'+(p*n)+'</b>':'<span>Price shown on the event page.</span>';
+  setMode();
 }
 var SITE={};
 function safeUrl(v){v=String(v||"").trim();if(!v)return"";if(/^https?:\/\//i.test(v))return v;if(/^(www\.|instagram\.com|facebook\.com|fb\.com|m\.facebook\.com|tiktok\.com)/i.test(v))return"https://"+v;return""}
-function mode(){var e=byId($("#fEvent").value);return !e?"book":e.apply?"apply":isFull(e)?"wait":"book"}
+function mode(){var e=byId($("#fEvent").value),qty=Number(document.querySelector("[name=qty]").value)||1;return !e?"book":remaining(e)<qty?"wait":e.apply?"apply":"book"}
 function setMode(){
-  var m=mode(),f=$("#form");
+  var m=mode(),f=$("#form"),event=byId($("#fEvent").value);
   $("#fH").textContent=m==="apply"?"Apply for a booth":m==="wait"?"Join the waitlist":"Reserve your booth";
   $("#send").textContent=m==="apply"?"Send application":m==="wait"?"Join the waitlist":"Send booking request";
-  $("#fHint").textContent=m==="apply"?"This market is by application. We'll look through your request and reply on WhatsApp. You only pay once you're approved.":m==="wait"?"This market is full right now. Add yourself to the waitlist and we'll message you on WhatsApp if a space opens up.":"After you send this, we'll confirm your booking and payment with you on WhatsApp.";
-  f.elements.social.required=m==="apply";f.elements.note.required=m==="apply";
-  $("#fSocT").innerHTML=m==="apply"?"Link to your products (Instagram, Facebook or website)":"Instagram or Facebook link <small>(optional)</small>";
-  $("#fNoteT").textContent=m==="apply"?"What do you sell? Tell us about your products":"Tell us about your products";
+  $("#fHint").textContent=m==="apply"?"This market is by application. We'll look through your request and reply on WhatsApp. You only pay once you're approved.":m==="wait"?"There are not enough booths available for this request. "+waitlistMessage(event):"After you send this, we'll confirm your booking and payment with you on WhatsApp.";
+  f.elements.social.required=!!(event&&event.apply);f.elements.note.required=!!(event&&event.apply);
+  $("#alternatives").hidden=m!=="wait";
+  $("#alternatives").innerHTML=m==="wait"?alternativeHtml(event,Number(f.elements.qty.value)||1,true):"";
+  $("#fSocT").innerHTML=event&&event.apply?"Link to your products (Instagram, Facebook or website)":"Instagram or Facebook link <small>(optional)</small>";
+  $("#fNoteT").textContent=event&&event.apply?"What do you sell? Tell us about your products":"Tell us about your products";
 }
 function remembered(){try{return JSON.parse(localStorage.getItem("byesg_vendor")||"null")}catch(e){return null}}
 function forgetMe(){try{localStorage.removeItem("byesg_vendor")}catch(e){}var f=$("#form");["name","business","phone","email","social"].forEach(function(k){f.elements[k].value=""});f.elements.category.value=""}
@@ -695,7 +720,7 @@ function book(id){
   $("#fEventL").style.display=id?"none":"";
   $("#fEventName").hidden=!(id&&e);
   if(id&&e)$("#fEventName").innerHTML=esc(e.title)+'<small>'+esc(span(e))+', '+esc(e.venue)+'</small>';
-  fillBooths();dlg.showModal()}
+  fillBooths();if(!dlg.open)dlg.showModal();refreshEvents().then(setMode).catch(function(){})}
 $("#fEvent").addEventListener("change",setMode);
 
 $("#form").addEventListener("submit",async function(ev){
@@ -711,13 +736,13 @@ $("#form").addEventListener("submit",async function(ev){
     try{if($("#fRem").checked)localStorage.setItem("byesg_vendor",JSON.stringify({name:b.name,business:b.business,phone:b.phone,email:b.email,social:b.social,category:b.category}))}catch(x){}
     var st=j.status||"New";
     $("#thanksH").textContent=st==="Applied"?"Application received":st==="Waitlist"?"You're on the waitlist":"Your request is saved";
-    $("#thanksP").textContent=st==="Applied"?"Thanks for applying. We'll look through your application and reply on WhatsApp. You'll get a PayNow link once you're approved.":st==="Waitlist"?"This market is full right now. We'll message you on WhatsApp if a space opens up.":"One last step: send us a WhatsApp message to confirm your booking. Your booking and payment are both confirmed there.";
+    $("#thanksP").textContent=st==="Applied"?"Thanks for applying. We'll look through your application and reply on WhatsApp. You'll get a PayNow link once you're approved.":st==="Waitlist"?waitlistMessage(byId(b.event_id)):"One last step: send us a WhatsApp message to confirm your booking. Your booking and payment are both confirmed there.";
     $("#thanksWa").textContent=st==="New"?"Confirm on WhatsApp":"Message us on WhatsApp";
     var e=byId(b.event_id),bo=curBooth(),tot=j.total||((bo?(b.duration==="Full week"?+bo.week:+bo.weekend)||0:0)*(+b.qty||1));
     var line=(+b.qty||1)+" booth"+((+b.qty||1)>1?"s":"")+(b.booth_type?" ("+b.booth_type+")":"")+", "+(b.duration||"").toLowerCase();
     $("#sum").innerHTML='<b>'+esc(e?e.title:"Your event")+'</b><br>'+esc(line)+(tot?'<br><b>Total: $'+tot+'</b>':'');
     $("#thanksWa").href=wa("Hi Backyard Events SG! "+(st==="Applied"?"I've just applied for a booth at ":st==="Waitlist"?"I've just joined the waitlist for ":"I'd like to confirm my booking for ")+(e?e.title:"an event")+": "+line+(tot?". Total: $"+tot:"")+". My name is "+b.name+(b.business?" ("+b.business+")":"")+".");
-    $("#form").hidden=true;$("#thanks").hidden=false;this.reset();calc();
+    $("#form").hidden=true;$("#thanks").hidden=false;this.reset();calc();refreshEvents().catch(function(){});
   }catch(x){$("#err").textContent="We couldn't send your request ("+x.message+"). Please try again or message us on WhatsApp."}
   $("#send").disabled=false;setMode();
 });
@@ -748,8 +773,16 @@ function route(quiet){
 window.addEventListener("hashchange",function(){route(false)});
 
 fetch("/api/settings").then(function(r){return r.ok?r.json():{}}).then(applySite).catch(function(){});
-fetch("/api/events").then(function(r){return r.json()}).then(function(d){events=d;loaded=true;route(true)})
- .catch(function(){loaded=true;route(true);["#homeList","#list"].forEach(function(s){$(s).innerHTML='<p class="empty">We couldn\'t load our events just now. Please message us on WhatsApp and we\'ll help right away.</p>'})});
+var refreshingEvents=null;
+function refreshEvents(){
+  if(refreshingEvents)return refreshingEvents;
+  refreshingEvents=fetch("/api/events",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("Events could not be loaded.");return r.json()}).then(function(d){
+    if(!Array.isArray(d))throw new Error("Invalid events response.");events=d;loaded=true;if(!dlg.open)route(true);else if(!$("#form").hidden)setMode();
+  }).finally(function(){refreshingEvents=null});return refreshingEvents;
+}
+refreshEvents().catch(function(){events=[];loaded=true;route(true);["#homeList","#list"].forEach(function(s){$(s).innerHTML='<p class="empty">We could not load events. Please try again or contact us.</p>'})});
+setInterval(function(){if(!document.hidden)refreshEvents().catch(function(){})},30000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshEvents().catch(function(){})});
 route(false);
 </script>
 </body>
