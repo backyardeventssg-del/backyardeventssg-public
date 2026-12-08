@@ -1,4 +1,4 @@
-name = "backyardeventssg"
+name = "backyardeventssg-public"
 compatibility_date = "2024-11-01"
 pages_build_output_dir = "public"
 
@@ -10,3 +10,8 @@ database_id = "ec8d8885-e447-446d-9bc9-f65d99944d75"
 [[r2_buckets]]
 binding = "BUCKET"
 bucket_name = "backyardeventssg-images"
+
+[vars]
+PAYMENT_REVIEW_ENABLED = "true"
+HITPAY_BASE = "https://api.hit-pay.com/v1"
+PUBLIC_URL = "https://backyardevents.sg"
