@@ -440,8 +440,8 @@ html[data-look=modern]{--head:"Space Grotesk",system-ui,sans-serif;--body:Inter,
   <h2 style="font-size:1.8rem;margin:56px 0 6px">Common questions</h2>
   <p class="lede">Quick answers before you book. Anything else, just message us.</p>
 <div id="faqList">
-  <details class="faq"><summary>How long can I book a booth for?</summary><p>Booths are booked for either a weekend or a full week. Each event's details show which lengths are available and the price for each.</p></details>
-  <details class="faq"><summary>How much will it cost?</summary><p>Every event shows its booth prices upfront, for a weekend or a full week, and the booking form shows your total before you send it.</p></details>
+  <details class="faq"><summary>How long can I book a booth for?</summary><p>Choose one or more event dates for daily-priced booths. Some existing events offer weekend or full-week packages; their available options are shown in the booking form.</p></details>
+  <details class="faq"><summary>How much will it cost?</summary><p>Each event shows its prices upfront. For daily-priced booths, the total is the daily price multiplied by your selected days and number of booths.</p></details>
   <details class="faq"><summary>How do I reserve a booth?</summary><p>Open an event, choose your booth type and booking length, and send us your details. Then confirm on WhatsApp and we'll complete your booking with you there.</p></details>
   <details class="faq"><summary>How do I pay?</summary><p>Payment is confirmed on WhatsApp. After you send your request, we'll share the PayNow details with you there, and your booth is reserved once we confirm your payment.</p></details>
   <details class="faq"><summary>What's included with my booth?</summary><p>It depends on the event. Open any event to see what's provided, along with the floor plan and photos of the space.</p></details>
@@ -484,8 +484,8 @@ html[data-look=modern]{--head:"Space Grotesk",system-ui,sans-serif;--body:Inter,
     <p id="fEventName" class="evname" hidden></p>
     <label id="fEventL">Event<select id="fEvent" name="event_id" required onchange="fillBooths()"></select></label>
     <label id="fTypeL">Booth type<select id="fType" onchange="fillTableOptions()"></select></label>
-    <label id="fBoothL">Table option<select id="fBooth" name="booth_type" onchange="fillDur()"></select></label>
-    <label>Booking length<select id="fDur" name="duration" onchange="calc()"></select></label>
+    <label id="fBoothL">Booth option<select id="fBooth" name="booth_type" onchange="fillDur()"></select></label>
+    <label id="fDurL">Booking length<select id="fDur" name="duration" onchange="calc()"></select></label><fieldset id="fDatesL" hidden><legend>Choose your dates</legend><p>Select one or more dates. Full dates can be requested on the waitlist.</p><div id="fDates"></div></fieldset>
     <div class="two">
       <label>Your name<input name="name" required autocomplete="name"></label>
       <label>Brand or business<input name="business"></label>
@@ -594,9 +594,9 @@ joinInit();
 links();fillCats();
 
 /* ---------- event rows ---------- */
-function remaining(e){return e.slots>0?Math.max(0,e.slots-(e.booked||0)):Infinity}
+function remaining(e){if(e.availability){var a=e.availability.filter(function(x){return x.date>=todaySG()});return !e.slots?Infinity:Math.max(0,...a.map(function(x){return x.remaining}))}return e.slots>0?Math.max(0,e.slots-(e.booked||0)):Infinity}
 function isFull(e){return remaining(e)<=0}
-function alternativesFor(e,qty){return upcoming().filter(function(x){return x.id!==e.id&&remaining(x)>=qty&&(x.booths||[]).some(function(b){return +b.weekend>0||+b.week>0})}).slice(0,3)}
+function alternativesFor(e,qty){return upcoming().filter(function(x){return x.id!==e.id&&remaining(x)>=qty&&(x.booths||[]).some(function(b){return +b.daily>0||+b.weekend>0||+b.week>0})}).slice(0,3)}
 function alternativeHtml(e,qty,inDialog){
   var list=alternativesFor(e,qty);
   return '<div class="sum"><h3 style="margin-top:0">Other events with space</h3>'+(list.length?'<ul>'+list.map(function(x){return '<li><b>'+esc(x.title)+'</b><br>'+esc(span(x))+' · '+(x.apply?'Application required':remaining(x)===Infinity?'Bookings open':remaining(x)+' booths left')+'<br>'+(inDialog?'<button class="btn sm plain" type="button" onclick="book('+x.id+')">Choose this event</button>':'<a class="btn sm plain" href="#/event/'+x.id+'">View this event</a>')+'</li>'}).join('')+'</ul>':'<p>No other events currently have enough space for this request. You can join the waitlist or contact us for upcoming dates.</p>')+'</div>';
@@ -604,9 +604,9 @@ function alternativeHtml(e,qty,inDialog){
 function waitlistMessage(e){return e&&e.waitlist_email_alerts?"We can email you when space may be available. Contact the organiser about your saved request; a booth is only reserved after approval.":"Your request will be saved for the organiser to review if space becomes available. Joining does not reserve a booth."}
 function ctaLabel(e){return hasEnded(e)?"Ended":isFull(e)?"Join the waitlist":e.apply?"Apply for a booth":"Reserve a booth"}
 function rowHtml(e,i){
-  var s=parts(e.start_date),f=parts(e.end_date),left=e.slots?Math.max(0,e.slots-e.booked):null,wk=minOf(e,'weekend'),fw=minOf(e,'week');
+  var s=parts(e.start_date),f=parts(e.end_date),left=e.slots?remaining(e):null,wk=minOf(e,'weekend'),fw=minOf(e,'week'),daily=minOf(e,'daily');
   return'<div class="row" style="--i:'+i+'"><div class="stub"><span>'+MON[s.m]+'</span><b>'+s.d+'</b>'+(e.end_date!==e.start_date?'<small>to '+f.d+' '+MON[f.m]+'</small>':'')+'</div>'+
-  '<div><span class="kind">'+esc(e.kind)+'</span>'+(e.theme?'<span class="kind th">'+esc(e.theme)+'</span>':'')+'<h3>'+esc(e.title)+'</h3><p>'+esc(e.venue)+(wk?'. Weekend from $'+wk:'')+(fw?'. Full week from $'+fw:'')+(isFull(e)?'. <span class="left">Full, waitlist open</span>':e.apply?'. <span class="left">By application</span>':left!==null?'. <span class="left">'+(left?left+' booths left':'Full, waitlist open')+'</span>':'')+'</p>'+(e.description?'<p>'+esc(e.description)+'</p>':'')+'</div>'+
+  '<div><span class="kind">'+esc(e.kind)+'</span>'+(e.theme?'<span class="kind th">'+esc(e.theme)+'</span>':'')+'<h3>'+esc(e.title)+'</h3><p>'+esc(e.venue)+(daily?'. From $'+daily+' per day':'')+(wk?'. Weekend from $'+wk:'')+(fw?'. Full week from $'+fw:'')+(isFull(e)?'. <span class="left">Full, waitlist open</span>':e.apply?'. <span class="left">By application</span>':left!==null?'. <span class="left">'+(left?left+' booths left':'Full, waitlist open')+'</span>':'')+'</p>'+(e.description?'<p>'+esc(e.description)+'</p>':'')+'</div>'+
   '<div class="acts"><a class="btn plain" href="#/event/'+e.id+'">View details</a><button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>'+(isFull(e)?'<a class="btn plain" href="#/event/'+e.id+'">See other dates</a>':'')+'</div></div>';
 }
 function noEvents(msg){return'<p class="empty">'+msg+' <a href="'+wa("Hi! When is your next event?")+'" target="_blank" rel="noopener">Message us on WhatsApp</a> to hear about upcoming dates.</p>'}
@@ -631,19 +631,19 @@ function renderEvent(id){
   if(!loaded){box.innerHTML='<p class="empty">Loading event...</p>';return}
   if(!e){box.innerHTML='<a class="back" href="#/events">&larr; All events</a><h1 tabindex="-1">We couldn\'t find that event</h1><p class="lede">It may have finished or been removed. <a href="#/events">See what\'s on now</a>.</p>';return}
   var im=e.images||[],sp=im.filter(function(i){return i.kind==="space"}),ly=im.filter(function(i){return i.kind==="layout"}),inc=(e.includes||"").split("\n").map(function(x){return x.trim()}).filter(Boolean),bs=e.booths||[];
-  var left=e.slots?Math.max(0,e.slots-e.booked):null,wk=minOf(e,'weekend'),fw=minOf(e,'week');
+  var left=e.slots?remaining(e):null,wk=minOf(e,'weekend'),fw=minOf(e,'week'),daily=minOf(e,'daily');
   var h='<a class="back" href="#/events">&larr; All events</a><h1 tabindex="-1">'+esc(e.title)+'</h1>'+
    '<p style="margin:8px 0 0"><span class="kind">'+esc(e.kind)+'</span>'+(e.theme?'<span class="kind th">'+esc(e.theme)+'</span>':'')+'</p>'+
    '<p class="dmeta">'+esc(span(e))+'<br>'+esc(e.venue)+'</p><div class="ev-grid"><div>';
   if(e.description)h+='<p style="margin:0 0 6px;max-width:38em">'+esc(e.description)+'</p>';
   if(sp.length)h+='<h3>The space</h3><div class="gal">'+sp.map(function(i){return'<a href="'+img(i.key)+'" target="_blank" rel="noopener"><img src="'+img(i.key)+'" alt="Photo of the event space" loading="lazy"></a>'}).join("")+'</div>';
   if(ly.length)h+='<h3>Floor plan</h3>'+ly.map(function(i){return'<a href="'+img(i.key)+'" target="_blank" rel="noopener"><img class="plan" src="'+img(i.key)+'" alt="Event floor plan" loading="lazy"></a>'}).join("");
-  if(bs.length)h+='<h3>Booth options and pricing</h3><div class="scrollx"><table class="bt"><thead><tr><th>Booth</th><th>Size</th><th>Weekend</th><th>Full week</th></tr></thead><tbody>'+bs.map(function(b){return'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.size)+'</td><td>'+((+b.weekend>0||+b.week>0)?cell(+b.weekend):'Ask us')+'</td><td>'+cell(+b.week)+'</td></tr>'}).join("")+'</tbody></table></div>';
+  if(bs.length)h+='<h3>Booth options and pricing</h3><div class="scrollx"><table class="bt"><thead><tr><th>Booth</th><th>Size</th><th>Chairs</th><th>Price</th></tr></thead><tbody>'+bs.map(function(b){return '<tr><td>'+esc(b.name)+'</td><td>'+esc(b.size)+'</td><td>'+esc(b.chairs==null?'See inclusions':b.chairs)+'</td><td>'+(dailyBooth(b)?cell(+b.daily)+' / day':(+b.weekend>0?cell(+b.weekend)+' / weekend<br>':'')+(+b.week>0?cell(+b.week)+' / full week':''))+'</td></tr>'}).join('')+'</tbody></table></div>';
   var vs=e.vendors||[];
   if(vs.length)h+='<h3>Who\'s selling</h3><ul class="vend">'+vs.map(function(v){var u=safeUrl(v.social);return'<li><b>'+(u?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(v.business)+'</a>':esc(v.business))+'</b><span>'+esc(v.category||"")+'</span></li>'}).join("")+'</ul>';
   if(inc.length)h+='<h3>What\'s included</h3><ul class="inc">'+inc.map(function(x){return'<li>'+esc(x)+'</li>'}).join("")+'</ul>';
   if(hasEnded(e)){h+='</div><aside class="side"><h3>Ended</h3><p>Bookings are closed for this event.</p><a class="btn plain" href="#/events">See upcoming events</a></aside></div>';}else{
-  h+='</div><aside class="side"><h3>'+ (hasEnded(e)?'Event ended':'Reserve a booth') +'</h3><p>'+(wk?'Weekend from $'+wk:'')+(wk&&fw?'<br>':'')+(fw?'Full week from $'+fw:'')+(!wk&&!fw?'Message us for pricing.':'')+(isFull(e)?'<br><b class="left">Full for these event dates.</b>':e.apply?'<br><b class="left">By application. We review every request.</b>':left!==null?'<br><b class="left">'+(left?left+' booths left':'Full. Waitlist open.')+'</b>':'')+'</p>'+(hasEnded(e)?'<p>Bookings are closed for this event.</p>':'<button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>')+'</aside></div>';
+  h+='</div><aside class="side"><h3>'+ (hasEnded(e)?'Event ended':'Reserve a booth') +'</h3><p>'+(daily?'From $'+daily+' per day<br>':'')+(wk?'Weekend from $'+wk:'')+(wk&&fw?'<br>':'')+(fw?'Full week from $'+fw:'')+(!daily&&!wk&&!fw?'Message us for pricing.':'')+(isFull(e)?'<br><b class="left">Full for these event dates.</b>':e.apply?'<br><b class="left">By application. We review every request.</b>':left!==null?'<br><b class="left">'+(left?left+' booths left':'Full. Waitlist open.')+'</b>':'')+'</p>'+(hasEnded(e)?'<p>Bookings are closed for this event.</p>':'<button class="btn" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>')+'</aside></div>';
   }
   if(!hasEnded(e)&&isFull(e)) h+='<p>'+esc(waitlistMessage(e))+'</p>'+alternativeHtml(e,1,false);
   box.innerHTML=h;
@@ -672,34 +672,34 @@ function pickDay(k){sel=k;renderCal()}
 
 /* ---------- booking dialog ---------- */
 function curBooth(){var e=byId($("#fEvent").value);return e&&(e.booths||[]).find(function(b){return b.name===$("#fBooth").value})}
+function dailyBooth(b){return b&&b.daily!=null}
+function chosenDates(){return [].map.call(document.querySelectorAll('#fDates input:checked'),function(x){return x.value})}
 function fillBooths(){
-  var e=byId($("#fEvent").value),groups=BoothOptions.group(e&&e.booths||[]),old=$("#fType").value;
-  $("#fType").innerHTML=groups.map(function(g){return '<option value="'+esc(g.name)+'">'+esc(g.name)+'</option>'}).join("");
-  if(groups.some(function(g){return g.name===old}))$("#fType").value=old;
-  $("#fTypeL").hidden=!groups.length;fillTableOptions();
+ var e=byId($('#fEvent').value),old=$('#fBooth').value,bs=e&&e.booths||[];
+ $('#fTypeL').hidden=true;
+ $('#fBooth').innerHTML=bs.map(function(b){return '<option value="'+esc(b.name)+'">'+esc(b.name)+(b.size?' — '+esc(b.size):'')+(b.chairs!=null?' — '+b.chairs+' chair(s)':'')+'</option>'}).join('');
+ if(bs.some(function(b){return b.name===old}))$('#fBooth').value=old;
+ $('#fBoothL').hidden=!bs.length;fillDur();
 }
-function fillTableOptions(){
-  var e=byId($("#fEvent").value),g=BoothOptions.group(e&&e.booths||[]).find(function(x){return x.name===$("#fType").value}),old=$("#fBooth").value;
-  $("#fBooth").innerHTML=BoothOptions.labels.map(function(option){var b=g&&g.options[option],ready=BoothOptions.priced(b);return '<option value="'+esc(b?b.name:"")+'"'+(ready?'':' disabled')+'>'+esc(option)+(ready?'':' - not offered')+'</option>'}).join("");
-  var offered=g?BoothOptions.labels.map(function(x){return g.options[x]}).filter(BoothOptions.priced):[];
-  $("#fBooth").value=offered.some(function(b){return b.name===old})?old:offered.length?offered[0].name:"";
-  $("#fBoothL").hidden=!g;setMode();fillDur();
-}
+function fillTableOptions(){fillBooths()}
 function fillDur(){
-  var b=curBooth(),o=[];
-  if(b){if(+b.weekend>0)o.push(["Weekend",b.weekend]);if(+b.week>0)o.push(["Full week",b.week])}
-  if(!o.length)o=[["Weekend",0],["Full week",0]];
-  $("#fDur").innerHTML=o.map(function(x){return'<option value="'+x[0]+'">'+x[0]+(x[1]?', $'+x[1]+' per booth':'')+'</option>'}).join("");
-  calc();
+ var b=curBooth(),e=byId($('#fEvent').value),daily=dailyBooth(b),o=[],old=chosenDates();
+ $('#fDurL').hidden=!!daily;$('#fDur').disabled=!!daily;$('#fDatesL').hidden=!daily;
+ if(daily){
+  $('#fDates').innerHTML=(e.availability||[]).filter(function(x){return x.date>=todaySG()}).map(function(x){return '<label style="display:flex;gap:10px;align-items:center;margin:10px 0"><input style="width:auto" type="checkbox" value="'+x.date+'" onchange="calc()"'+(old.includes(x.date)?' checked':'')+'>'+esc(nice(x.date))+' — '+(x.remaining===null?'Available':x.remaining===0?'Full — waitlist':x.remaining+' spaces left')+'</label>'}).join('');
+ }else{
+  $('#fDates').innerHTML='';if(b){if(+b.weekend>0)o.push(['Weekend',b.weekend]);if(+b.week>0)o.push(['Full week',b.week])}
+  $('#fDur').innerHTML=o.map(function(x){return '<option value="'+x[0]+'">'+x[0]+', $'+x[1]+' per booth</option>'}).join('');
+ }calc();
 }
 function calc(){
-  var b=curBooth(),d=$("#fDur").value,n=+document.querySelector("[name=qty]").value||1,p=b?(d==="Full week"?+b.week:+b.weekend)||0:0;
-  $("#total").innerHTML=p?'<span>'+n+' x '+esc(b.name)+' at $'+p+', '+d.toLowerCase()+'</span><b>Total: $'+(p*n)+'</b>':'<span>Price shown on the event page.</span>';
-  setMode();
+ var b=curBooth(),daily=dailyBooth(b),d=$('#fDur').value,n=+document.querySelector('[name=qty]').value||1,days=chosenDates(),p=b?(daily?+b.daily:(d==='Full week'?+b.week:+b.weekend))||0:0,total=daily?Math.round(p*100)*days.length*n/100:Math.round(p*n*100)/100;
+ $('#total').innerHTML=p?'<span>'+n+' x '+esc(b.name)+' at $'+p+(daily?' per day × '+days.length+' selected day(s)':', '+d.toLowerCase())+'</span><b>Total: $'+total.toFixed(2)+'</b>':'<span>Price shown on the event page.</span>';
+ setMode();
 }
 var SITE={};
 function safeUrl(v){v=String(v||"").trim();if(!v)return"";if(/^https?:\/\//i.test(v))return v;if(/^(www\.|instagram\.com|facebook\.com|fb\.com|m\.facebook\.com|tiktok\.com)/i.test(v))return"https://"+v;return""}
-function mode(){var e=byId($("#fEvent").value),qty=Number(document.querySelector("[name=qty]").value)||1;return !e?"book":remaining(e)<qty?"wait":e.apply?"apply":"book"}
+function mode(){var b=curBooth(),ds=chosenDates();if(dailyBooth(b)){var ev=byId($("#fEvent").value),q=Number(document.querySelector("[name=qty]").value)||1;return ds.some(function(d){var a=(ev.availability||[]).find(function(x){return x.date===d});return !a||(a.remaining!==null&&a.remaining<q)})?"wait":ev.apply?"apply":"book"}var e=byId($("#fEvent").value),qty=Number(document.querySelector("[name=qty]").value)||1;return !e?"book":remaining(e)<qty?"wait":e.apply?"apply":"book"}
 function setMode(){
   var m=mode(),f=$("#form"),event=byId($("#fEvent").value);
   $("#fH").textContent=m==="apply"?"Apply for a booth":m==="wait"?"Join the waitlist":"Reserve your booth";
@@ -731,6 +731,7 @@ $("#fEvent").addEventListener("change",setMode);
 $("#form").addEventListener("submit",async function(ev){
   ev.preventDefault();
   var f=new FormData(this),b=Object.fromEntries(f.entries());b.terms=!!b.terms;
+  if(dailyBooth(curBooth())){b.dates=chosenDates();if(!b.dates.length){$("#err").textContent="Choose at least one event date.";return}}
   if(!b.event_id){$("#err").textContent="There are no events open for booking yet. Please message us on WhatsApp.";return}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email||"")){$("#err").textContent="Please enter a valid email address so we can send your confirmation.";return}
   $("#send").disabled=true;$("#send").textContent="Sending...";
@@ -744,6 +745,7 @@ $("#form").addEventListener("submit",async function(ev){
     $("#thanksP").textContent=st==="Applied"?"Thanks for applying. We'll look through your application and reply on WhatsApp. You'll get a PayNow link once you're approved.":st==="Waitlist"?waitlistMessage(byId(b.event_id)):"One last step: send us a WhatsApp message to confirm your booking. Your booking and payment are both confirmed there.";
     $("#thanksWa").textContent=st==="New"?"Confirm on WhatsApp":"Message us on WhatsApp";
     var e=byId(b.event_id),bo=curBooth(),tot=j.total||((bo?(b.duration==="Full week"?+bo.week:+bo.weekend)||0:0)*(+b.qty||1));
+    b.duration=j.duration||b.duration;
     var line=(+b.qty||1)+" booth"+((+b.qty||1)>1?"s":"")+(b.booth_type?" ("+b.booth_type+")":"")+", "+(b.duration||"").toLowerCase();
     $("#sum").innerHTML='<b>'+esc(e?e.title:"Your event")+'</b><br>'+esc(line)+(tot?'<br><b>Total: $'+tot+'</b>':'');
     $("#thanksWa").href=wa("Hi Backyard Events SG! "+(st==="Applied"?"I've just applied for a booth at ":st==="Waitlist"?"I've just joined the waitlist for ":"I'd like to confirm my booking for ")+(e?e.title:"an event")+": "+line+(tot?". Total: $"+tot:"")+". My name is "+b.name+(b.business?" ("+b.business+")":"")+".");
