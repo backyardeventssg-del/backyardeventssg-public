@@ -277,7 +277,7 @@ export async function onRequest({ request: r, env, params }) {
         if (f.get("status")!=="completed") return J({ok:true,ignored:true});
         ref=f.get("reference_number"); rid=f.get("payment_request_id");
       }
-      const bid=typeof ref==="string" && /^BYE-([1-9]\d*)$/.exec(ref)?.[1];
+      const bid=typeof ref==="string" && /^(?:BOOK|BYE)-([1-9]\d*)$/.exec(ref)?.[1];
       if (!bid || typeof rid!=="string" || !rid) return J({error:"Missing payment identity."},400);
       const b=await db.prepare("SELECT * FROM bookings WHERE id=?").bind(bid).first();
       if (!b || b.pay_id!==rid) return J({error:"Payment request does not match the booking."},409);
