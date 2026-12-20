@@ -98,7 +98,7 @@ export async function onRequest({ request: r, env, params }) {
         .prepare(
           `SELECT e.*, COALESCE((SELECT SUM(qty) FROM bookings b
              WHERE b.event_id = e.id AND b.status NOT IN ${NOT_HELD}), 0) AS booked
-           FROM events e ORDER BY start_date`
+           FROM events e WHERE NOT EXISTS (SELECT 1 FROM settings WHERE key='event_archived:'||e.id) ORDER BY start_date`
         ).all();
       let vend = [];
       try {
@@ -158,7 +158,7 @@ export async function onRequest({ request: r, env, params }) {
         return J({ error: "Name, phone and a valid event are needed." }, 400);
       if (!/^[+()\d .-]+$/.test(phone) || !/^\d{8,15}$/.test(phone.replace(/\D/g, "")))
         return J({ error: "Please enter a valid WhatsApp number." }, 400);
-      const ev = await db.prepare("SELECT * FROM events WHERE id = ?").bind(eventId).first();
+      const ev = await db.prepare("SELECT * FROM events WHERE id = ? AND NOT EXISTS (SELECT 1 FROM settings WHERE key='event_archived:'||events.id)").bind(eventId).first();
       if (!ev) return J({ error: "That event no longer exists." }, 404);
       const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
       if (ev.end_date < today) return J({ error: "Bookings for this event have closed." }, 400);
@@ -198,7 +198,7 @@ export async function onRequest({ request: r, env, params }) {
         saved = await db.prepare(
           "INSERT INTO bookings (event_id, booth_type, duration, total, name, business, phone, email, social, category, qty, note, status, terms_at, terms_ver) " +
           "SELECT e.id,?,?,?,?,?,?,?,?,?,?,?, CASE WHEN NOT " + fitsSql("e","requested") + " " +
-          "THEN 'Waitlist' WHEN e.apply=1 THEN 'Applied' ELSE 'New' END,?,? FROM events e CROSS JOIN (SELECT NULL AS id, ? AS duration, ? AS qty) requested WHERE e.id=? AND e.end_date>=? AND e.booths=? AND e.apply=? AND e.start_date=? AND e.end_date=? RETURNING status"
+          "THEN 'Waitlist' WHEN e.apply=1 THEN 'Applied' ELSE 'New' END,?,? FROM events e CROSS JOIN (SELECT NULL AS id, ? AS duration, ? AS qty) requested WHERE e.id=? AND NOT EXISTS (SELECT 1 FROM settings WHERE key='event_archived:'||e.id) AND e.end_date>=? AND e.booths=? AND e.apply=? AND e.start_date=? AND e.end_date=? RETURNING status"
         ).bind(booth.name, duration, total, name, business, phone, email, social, category, qty, note,
           terms ? when : "", terms ? String(terms.ver || "") : "",duration,qty,ev.id,today,ev.booths,ev.apply,ev.start_date,ev.end_date).first();
       } catch (err) {
@@ -248,7 +248,7 @@ export async function onRequest({ request: r, env, params }) {
           const invoiceMessage=invoiceStatus==='sent'?'Your paid invoice has been emailed to the address used for your booking. Please check your inbox and spam folder.':invoiceStatus==='review'?'Your booking is confirmed. Your invoice email needs a check by our team; please contact us if it has not arrived.':'Your booking confirmation and paid invoice are sent by email separately. If they have not arrived, please check your spam folder or contact us.';
           return page("Payment received","Thank you! Your booth booking is confirmed.</p><p>"+invoiceMessage+"</p><p>Our team will contact you via WhatsApp with load-in instructions and event arrangements closer to the event date.</p><p>If any booking details look incorrect, please reply to your WhatsApp conversation with our team.");
         }
-        if (result.review) return page("Payment received — review needed","Your payment was received. Please contact us to check availability; your booth is not yet confirmed.");
+        if (result.review) return page("Payment received - review needed","Your payment was received. Please contact us to check availability; your booth is not yet confirmed.");
       } catch {
         try { await logNotice(db,{kind:"return",result:"Payment check needs attention.",body:"Booking "+b.id}); } catch { /* do not reveal private details */ }
       }
@@ -297,3 +297,5 @@ export async function onRequest({ request: r, env, params }) {
     return J({ error: "Something went wrong on our side." }, 500);
   }
 }
+
+
