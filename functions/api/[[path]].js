@@ -1,6 +1,6 @@
 import {sendPaidInvoice} from "../../lib/zoho-invoice.js";
 import { paymentEmail } from "../../lib/payment-email.js";
-import {isDaily, quoteDaily, fitsSql, availability} from "../../lib/daily-booking.js";
+import {isDaily, isCustom, quoteCustom, quoteDaily, fitsSql, availability} from "../../lib/daily-booking.js";
 import {paymentReview} from "../../lib/payment-review.js";
 import { RELEASED_SQL, problem as inputError, readBytes, readJson, getSite, confirmPayment, paymentMatches, logNotice, safeWebUrl } from "../../lib/booking-policy.js";
 // Public site backend. Serves only what visitors need: events, images, booking requests.
@@ -180,7 +180,8 @@ export async function onRequest({ request: r, env, params }) {
       const booth = Array.isArray(booths) && booths.find((x) => x && x.name === b.booth_type);
       if (!booth) return J({ error: "Please choose one of this event's booth types." }, 400);
       let price, total;
-      if(isDaily(booth)){({duration,price,total}=quoteDaily(ev,booth,b.dates,qty,today));}
+      if(isCustom(booth)){({duration,price,total}=quoteCustom(ev,booth,b.package,b.dates,qty,today));}
+      else if(isDaily(booth)){({duration,price,total}=quoteDaily(ev,booth,b.dates,qty,today));}
       else {
         if(!["Weekend","Full week"].includes(duration)) return J({error:"Please choose an available booking length."},400);
         if(b.dates!==undefined) return J({error:"This option uses its saved weekend or full-week package."},400);
@@ -297,5 +298,6 @@ export async function onRequest({ request: r, env, params }) {
     return J({ error: "Something went wrong on our side." }, 500);
   }
 }
+
 
 
