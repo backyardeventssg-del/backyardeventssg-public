@@ -599,7 +599,7 @@ function isFull(e){return remaining(e)<=0}
 function alternativesFor(e,qty){return upcoming().filter(function(x){return x.id!==e.id&&remaining(x)>=qty&&(x.booths||[]).some(function(b){return customBooth(b)||+b.daily>0||+b.weekend>0||+b.week>0})}).slice(0,3)}
 function alternativeHtml(e,qty,inDialog){
   var list=alternativesFor(e,qty);
-  return '<div class="sum"><h3 style="margin-top:0">Other events with space</h3>'+(list.length?'<ul>'+list.map(function(x){return '<li><b>'+esc(x.title)+'</b><br>'+esc(span(x))+' � '+(x.apply?'Application required':remaining(x)===Infinity?'Bookings open':remaining(x)+' booths left')+'<br>'+(inDialog?'<button class="btn sm plain" type="button" onclick="book('+x.id+')">Choose this event</button>':'<a class="btn sm plain" href="#/event/'+x.id+'">View this event</a>')+'</li>'}).join('')+'</ul>':'<p>No other events currently have enough space for this request. You can join the waitlist or contact us for upcoming dates.</p>')+'</div>';
+  return '<div class="sum"><h3 style="margin-top:0">Other events with space</h3>'+(list.length?'<ul>'+list.map(function(x){return '<li><b>'+esc(x.title)+'</b><br>'+esc(span(x))+' ? '+(x.apply?'Application required':remaining(x)===Infinity?'Bookings open':remaining(x)+' booths left')+'<br>'+(inDialog?'<button class="btn sm plain" type="button" onclick="book('+x.id+')">Choose this event</button>':'<a class="btn sm plain" href="#/event/'+x.id+'">View this event</a>')+'</li>'}).join('')+'</ul>':'<p>No other events currently have enough space for this request. You can join the waitlist or contact us for upcoming dates.</p>')+'</div>';
 }
 function waitlistMessage(e){return e&&e.waitlist_email_alerts?"We can email you when space may be available. Contact the organiser about your saved request; a booth is only reserved after approval.":"Your request will be saved for the organiser to review if space becomes available. Joining does not reserve a booth."}
 function ctaLabel(e){return hasEnded(e)?"Ended":isFull(e)?"Join the waitlist":e.apply?"Apply for a booth":"Reserve a booth"}
@@ -658,12 +658,12 @@ function renderCal(){
   for(var d=1;d<=n;d++){
     var k=y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0");
     var on=events.filter(function(e){return e.start_date<=k&&e.end_date>=k});
-    h+=on.length?'<button class="on'+(sel===k?' pick':'')+'" onclick="pickDay(\''+k+'\')">'+d+'<small>'+esc(on[0].title)+(on.every(hasEnded)?' � Ended':on.every(isFull)?' � Full':'')+'</small></button>':'<div>'+d+'</div>';
+    h+=on.length?'<button class="on'+(sel===k?' pick':'')+'" onclick="pickDay(\''+k+'\')">'+d+'<small>'+esc(on[0].title)+(on.every(hasEnded)?' ? Ended':on.every(isFull)?' ? Full':'')+'</small></button>':'<div>'+d+'</div>';
   }
   $("#cg").innerHTML=h;
   var ms=iso(new Date(y,m,1)),me=iso(new Date(y,m,n)),inMonth=events.filter(function(e){return e.start_date<=me&&e.end_date>=ms});
   $("#monthT").textContent="In "+new Date(y,m,1).toLocaleDateString("en-SG",{month:"long"});
-  $("#monthList").innerHTML=inMonth.length?inMonth.map(function(e){return'<a class="mrow" href="#/event/'+e.id+'"><b>'+esc(e.title)+'</b><span>'+esc(span(e))+'</span><span>'+esc(e.venue)+(hasEnded(e)?' � Ended':isFull(e)?' � Full':'')+'</span></a>'}).join(""):'<p class="empty" style="padding:0">Nothing scheduled this month.</p>';
+  $("#monthList").innerHTML=inMonth.length?inMonth.map(function(e){return'<a class="mrow" href="#/event/'+e.id+'"><b>'+esc(e.title)+'</b><span>'+esc(span(e))+'</span><span>'+esc(e.venue)+(hasEnded(e)?' ? Ended':isFull(e)?' ? Full':'')+'</span></a>'}).join(""):'<p class="empty" style="padding:0">Nothing scheduled this month.</p>';
   var list=sel?events.filter(function(e){return e.start_date<=sel&&e.end_date>=sel}):[];
   $("#dayinfo").innerHTML=list.map(function(e){return'<div class="dayc"><b>'+esc(e.title)+'</b><p>'+esc(span(e))+' at '+esc(e.venue)+'</p><a class="btn sm plain" href="#/event/'+e.id+'">View details</a> '+(hasEnded(e)?'<p><b>Ended</b> - Bookings are closed.</p>':'<button class="btn sm" onclick="book('+e.id+')">'+ctaLabel(e)+'</button>'+(isFull(e)?alternativeHtml(e,1,false):''))+'</div>'}).join("");
 }
@@ -797,6 +797,67 @@ setInterval(function(){if(!document.hidden)refreshEvents().catch(function(){})},
 document.addEventListener("visibilitychange",function(){if(!document.hidden)refreshEvents().catch(function(){})});
 route(false);
 </script>
+<style>
+#faqOpen{position:fixed;right:16px;bottom:80px;z-index:31;border:0;border-radius:30px;background:var(--ink);color:white;padding:13px 19px;font:600 15px var(--body, sans-serif);box-shadow:0 4px 16px #0002;cursor:pointer}
+#faqChat{position:fixed;right:16px;bottom:140px;z-index:32;width:370px;max-width:calc(100vw - 32px);height:500px;max-height:calc(100dvh - 160px);background:var(--paper,#fff);border:1px solid var(--line,#ddd);border-radius:16px;box-shadow:0 12px 44px #0003;display:flex;flex-direction:column;overflow:hidden;color:var(--ink)}
+#faqChat[hidden]{display:none}#faqChat *{box-sizing:border-box}#faqChat header{position:static;background:var(--ink);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:14px 16px;box-shadow:none}#faqChat header strong{font-size:17px}#faqChat header small{display:block;font-size:12px;color:#ddd}#faqClose{border:0;background:transparent;color:white;font-size:26px;cursor:pointer;width:40px;height:40px}#faqLog{flex:1;overflow:auto;padding:16px;overscroll-behavior:contain}#faqLog p{margin:0 0 12px;padding:11px 13px;background:#fff;border:1px solid var(--line,#ddd);border-radius:12px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}#faqLog p[data-user]{background:#fce9ef;margin-left:28px}#faqLog a{display:inline-block;margin:0 12px 12px 0;font-size:14px}#faqSuggestions{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}#faqSuggestions button{border:1px solid var(--line,#ddd);background:white;border-radius:18px;padding:7px 10px;color:var(--ink);font:inherit;font-size:12px;cursor:pointer}#faqForm{border-top:1px solid var(--line,#ddd);padding:10px 14px;margin:0}#faqForm label{font-size:12px;margin:0}#faqForm>div{display:flex;gap:7px}#faqInput{min-width:0;flex:1;font-size:16px;margin:4px 0 0}#faqForm button{border:0;border-radius:6px;background:var(--ink);color:white;padding:0 13px;cursor:pointer}#faqChat a:focus-visible,#faqChat button:focus-visible,#faqOpen:focus-visible{outline:3px solid #e32972;outline-offset:2px}
+@media(max-width:480px){#faqChat{right:8px;max-width:calc(100vw - 16px);width:390px;bottom:136px;max-height:calc(100dvh - 148px)}}
+</style>
+<button id="faqOpen" type="button" aria-expanded="false" aria-controls="faqChat">FAQ help</button>
+<section id="faqChat" hidden role="region" aria-label="Backyard Events FAQ help">
+ <header><div><strong>How can we help?</strong><small>Instant FAQ answers � Not a live agent</small></div><button id="faqClose" type="button" aria-label="Close FAQ help">x</button></header>
+ <div id="faqLog" role="log" aria-live="polite" aria-relevant="additions" aria-label="FAQ conversation"></div>
+ <div id="faqSuggestions" aria-label="Suggested questions"></div>
+ <form id="faqForm"><label for="faqInput">Ask a general question - no payment or personal details</label><div><input id="faqInput" maxlength="300" autocomplete="off" placeholder="e.g. How do I book a booth?"><button type="submit">Send</button></div></form>
+</section>
+<script>
+/* FAQ matcher: local rules only. No AI service, chat storage or message uploads. */
+(function(){
+ 'use strict';
+ var answers=[
+ {id:'booking',q:'How do I book?',keys:['book','booking','reserve','reservation','register','registration','apply','application'],a:'Open an event, choose your booth and available dates or duration, then complete your details and read the booking terms. For events marked By application, wait for approval before paying. Follow the checkout or payment-link instructions shown for your booking.',link:'#/events',label:'Browse events'},
+ {id:'pricing',q:'Booth prices',keys:['price','cost','fee','fees','rate','rates','expensive','cheap','how much'],a:'Prices depend on the event, booth option and dates or package selected. Open the event and choose your options to see the total, including selected add-ons, before payment. This chat cannot provide a personal quote.',link:'#/events',label:'View event prices'},
+ {id:'duration',q:'Dates and durations',keys:['duration','days','day','week','weekend','dates','date','package','packages','how long'],a:'Each booth shows the booking options offered for that event. Per-day pricing uses the selected dates. Custom-duration packages have their own number of days and package price. Only the dates and options available in the booking form can be selected.',link:'#/events',label:'Choose an event'},
+ {id:'payment',q:'How do I pay?',keys:['pay','payment','paynow','card','cards','hitpay','checkout','payment link'],a:'Follow the secure checkout or payment link for your booking. Available payment methods are shown there. For By application events, payment follows approval. Do not send card details or banking passwords in chat.',link:'#/contact',label:'Payment questions? Contact us'},
+ {id:'refund',q:'Cancellation policy',keys:['refund','refundable','cancel','cancellation','cancelled','money back'],a:'Payments are non-refundable. If you have questions about cancellation or your circumstances, please contact Backyard Events SG. This chat cannot cancel bookings or process refunds. Read the full booking terms for details.',link:'#/terms',label:'Read booking terms'},
+ {id:'invoice',q:'Email or invoice help',keys:['invoice','receipt','email','pdf','confirmation email'],a:'After confirmed payment, check the email address used for your booking for your confirmation and paid invoice. Check spam or junk too. If either is missing or the details are incorrect, contact our team. This chat cannot check delivery or resend an invoice.',link:'#/contact',label:'Contact the team'},
+ {id:'included',q:'Booths and add-ons',keys:['size','table','chair','chairs','included','equipment','addon','addons','add on','space','electricity','power'],a:'Open the event for booth names, sizes, chairs and what is included. Optional add-ons are offered only where configured for that booth; the booking form shows prices and quantity limits before payment.',link:'#/events',label:'See booth details'},
+ {id:'contact',q:'Contact our team',keys:['contact','whatsapp','human','agent','staff','help','support','phone','telephone','speak'],a:'Our team can help with specific bookings, payments and event questions. Use WhatsApp below or visit Contact for the current contact details.',link:'#/contact',label:'Contact details'},
+ {id:'terms',q:'Terms and conditions',keys:['terms','conditions','policy','policies','rules','sharing','share','brands'],a:'Please read the full booking terms and the event-specific information before applying. Any sharing or operating requirements must follow those terms. Contact the team if you need clarification.',link:'#/terms',label:'Read full terms'},
+ {id:'waitlist',q:'Is there space?',keys:['waitlist','waiting','sold out','full','availability','available','vacancy','vacancies'],a:'Check the event and your selected dates for current availability. A full event may offer a waitlist. Joining a waitlist does not reserve or confirm a booth.',link:'#/events',label:'Check availability'},
+ {id:'events',q:'Upcoming events',keys:['event','events','market','markets','upcoming','next','location','venue','where','calendar'],a:'Browse the current events or calendar for dates, venues and booking options. Event details are the source for current availability and prices.',link:'#/events',label:'Browse current events'},
+ {id:'loadin',q:'Setup instructions',keys:['load in','loadin','setup','set up','arrival','arrive','unloading','loading','vendor kit'],a:'Our team will share load-in instructions and event arrangements closer to the event date. If you need help with your arrangements, contact the team.',link:'#/contact',label:'Contact the team'}
+ ];
+ var aliases={boking:'booking',bookng:'booking',bookin:'booking',pament:'payment',paymnt:'payment',refnd:'refund',cancle:'cancel',cancell:'cancel',prcie:'price',prce:'price',inovice:'invoice',invoce:'invoice',whatsap:'whatsapp',watsapp:'whatsapp',pls:'please'};
+ function normal(s){return String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]/g,' ').replace(/\s+/g,' ').trim().split(' ').map(function(w){return aliases[w]||w}).join(' ')}
+ function match(s,custom){
+  var n=normal(s);if(!n)return null;
+  if(/\b(my|our|i|ive)\b/.test(n)&&/\b(paid|confirmed|status|charged|payment failed|paid twice|booking number|reference|change|reschedule)\b/.test(n))return {id:'private',a:'I cannot access or change individual bookings or verify a payment. Please contact our team to check your booking. Do not enter personal or payment details here.',link:'#/contact',label:'Contact the team'};
+  if(/\b(did not|didnt|not received|missing|resend|haven t received|never received)\b/.test(n)&&/\b(invoice|receipt|email)\b/.test(n))return answers.find(function(x){return x.id==='invoice'});
+  var hits=answers.map(function(x){var score=x.keys.reduce(function(t,k){return t+(' '+n+' ').includes(' '+k+' ')*(k.includes(' ')?3:2)},0);return {x:x,score:score}}).filter(function(x){return x.score>0}).sort(function(a,b){return b.score-a.score});
+  // Multiple topics should offer a choice instead of guessing which answer was requested.
+  if(hits.length>1&&hits[0].score===hits[1].score)return {id:'ambiguous',a:'I found a few possible topics. Please choose the closest question below, or contact our team.',choices:hits.slice(0,4).map(function(h){return h.x.id})};
+  if(hits.length)return hits[0].x;
+  var stop=new Set(['how','do','i','a','an','the','is','are','can','to','for','my','your','what','it','of','and','please','me','you','with','does']);
+  var words=n.split(' ').filter(function(w){return w.length>2&&!stop.has(w)});
+  var matches=(custom||[]).filter(function(f){if(!f||typeof f.q!=='string'||typeof f.a!=='string')return false;var q=normal(f.q);if(n===q)return true;var qw=q.split(' ').filter(function(w){return w.length>2&&!stop.has(w)});var overlap=words.filter(function(w){return qw.includes(w)}).length;return overlap>=2&&overlap/Math.max(words.length,qw.length)>=.8});
+  if(matches.length===1)return {id:'custom',a:matches[0].a};
+  if(/^(hi|hello|hey|thanks|thank you)$/.test(n))return {id:'greeting',a:'Hi! Choose a question below or ask about booking, booth prices, dates or payments.'};
+  return null;
+ }
+ // Exposed only for local automated checks; no network API.
+ window.BackyardFaq={match:match};
+ var panel=document.getElementById('faqChat'),open=document.getElementById('faqOpen'),close=document.getElementById('faqClose'),log=document.getElementById('faqLog'),input=document.getElementById('faqInput'),suggestions=document.getElementById('faqSuggestions');
+ function link(label,url){var a=document.createElement('a');a.textContent=label;a.href=url;if(url.indexOf('https://wa.me/')===0){a.target='_blank';a.rel='noopener'}else a.addEventListener('click',function(){toggle(false)});log.appendChild(a)}
+ function message(text,user){var p=document.createElement('p');p.textContent=text;if(user)p.dataset.user='true';log.appendChild(p);while(log.childElementCount>70)log.firstElementChild.remove();log.scrollTop=log.scrollHeight}
+ function chips(ids){suggestions.replaceChildren();(ids||['booking','pricing','refund','invoice']).forEach(function(id){var item=answers.find(function(x){return x.id===id});var b=document.createElement('button');b.type='button';b.textContent=item.q;b.addEventListener('click',function(){message(item.q,true);reply(item);input.focus()});suggestions.appendChild(b)})}
+ function reply(result){result=result||{a:'I could not confidently match that question. Try a suggested topic or contact our team for help.'};message(result.a);if(result.link)link(result.label,result.link);link('Ask us on WhatsApp',wa('Hi Backyard Events SG! I have a question about a booth booking.'));chips(result.choices);log.scrollTop=log.scrollHeight}
+ function toggle(show){panel.hidden=!show;open.setAttribute('aria-expanded',String(show));if(show){if(!log.children.length){message('Hi! I can help with common booking questions. These are automatic FAQ answers, not live chat. Please avoid sharing personal details.');chips()}input.focus()}else open.focus()}
+ open.addEventListener('click',function(){toggle(panel.hidden)});close.addEventListener('click',function(){toggle(false)});panel.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();toggle(false)}});
+ document.getElementById('faqForm').addEventListener('submit',function(e){e.preventDefault();var q=input.value.trim().slice(0,300);if(!q)return;input.value='';message(q,true);reply(match(q,typeof SITE==='object'?SITE.faq:[]))});
+ window.addEventListener('hashchange',function(){if(!panel.hidden)toggle(false)});
+})();
+</script>
+
 </body>
 </html>
-
